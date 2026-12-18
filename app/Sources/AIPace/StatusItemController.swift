@@ -166,6 +166,15 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSPopoverDelegate {
     }
 
     private func bindStore() {
+        Timer.publish(every: 60, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in
+                if UserDefaults.standard.string(forKey: "menuBarDisplayMode") == MenuBarDisplayMode.bars.rawValue {
+                    self?.updateButtonTitle()
+                }
+            }
+            .store(in: &cancellables)
+
         Publishers.CombineLatest(store.$claude, store.$codex)
             .receive(on: RunLoop.main)
             .sink { [weak self] _, _ in
@@ -226,11 +235,16 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSPopoverDelegate {
         let codexStatus = store.agentStatus(for: .codex)
         let claudeName = ProviderDisplayName.displayName(for: .claude)
         let codexName = ProviderDisplayName.displayName(for: .codex)
+        let showsNames = MenuBarProviderNames.isShown()
+        func label(_ name: String, snapshot: ProviderSnapshot) -> String {
+            if displayMode == .bars { return name }
+            return StatusItemFormatter.text(prefix: showsNames ? name : "", snapshot: snapshot, mode: displayMode)
+        }
         let claudeText = claudeStatus.availability.showsInPopover
-            ? StatusItemFormatter.text(prefix: claudeName, snapshot: store.claude, mode: displayMode)
+            ? label(claudeName, snapshot: store.claude)
             : nil
         let codexText = codexStatus.availability.showsInPopover
-            ? StatusItemFormatter.text(prefix: codexName, snapshot: store.codex, mode: displayMode)
+            ? label(codexName, snapshot: store.codex)
             : nil
 
         let usesFallbackLabel = StatusItemLabelView.resolvedFallbackText(claudeText: claudeText, codexText: codexText) != nil
@@ -242,6 +256,11 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSPopoverDelegate {
         return StatusItemLabelView(
             claudeText: claudeText,
             codexText: codexText,
+            claude: store.claude,
+            codex: store.codex,
+            showsBars: displayMode == .bars,
+            showsNames: showsNames,
+            cornerStyle: MenuBarCornerStyle.current(),
             theme: resolvedTheme
         )
     }

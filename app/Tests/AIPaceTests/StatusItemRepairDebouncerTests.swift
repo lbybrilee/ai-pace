@@ -4,6 +4,14 @@ import Testing
 
 @MainActor
 struct StatusItemRepairDebouncerTests {
+    /// Other tests can keep the main actor busy, so wait for the repair instead of a fixed sleep.
+    private func waitUntil(_ condition: () -> Bool) async {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !condition(), ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
     @Test
     func scheduleRunsRepairAfterDelay() async {
         var reasons: [StatusItemRepairReason] = []
@@ -13,7 +21,7 @@ struct StatusItemRepairDebouncerTests {
 
         debouncer.schedule(reason: .wake)
 
-        try? await Task.sleep(for: .milliseconds(40))
+        await waitUntil { !reasons.isEmpty }
         #expect(reasons == [.wake])
     }
 
@@ -27,7 +35,7 @@ struct StatusItemRepairDebouncerTests {
         debouncer.schedule(reason: .wake)
         debouncer.schedule(reason: .displayChange)
 
-        try? await Task.sleep(for: .milliseconds(90))
+        await waitUntil { !reasons.isEmpty }
         #expect(reasons == [.displayChange])
     }
 

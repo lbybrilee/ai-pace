@@ -214,6 +214,42 @@ struct Loc {
         }
     }
 
+    var menuBarCorners: String {
+        switch lang {
+        case .english: return "Corners"
+        case .spanish: return "Esquinas"
+        case .french: return "Coins"
+        case .german: return "Ecken"
+        case .japanese: return "角の形"
+        case .korean: return "모서리"
+        case .chineseSimplified: return "圆角"
+        }
+    }
+
+    func cornerStyleLabel(_ style: MenuBarCornerStyle) -> String {
+        switch lang {
+        case .english: return style == .rounded ? "Square" : "Round"
+        case .spanish: return style == .rounded ? "Cuadradas" : "Redondas"
+        case .french: return style == .rounded ? "Carrés" : "Ronds"
+        case .german: return style == .rounded ? "Eckig" : "Rund"
+        case .japanese: return style == .rounded ? "四角" : "丸"
+        case .korean: return style == .rounded ? "사각형" : "원형"
+        case .chineseSimplified: return style == .rounded ? "方形" : "圆形"
+        }
+    }
+
+    var showProviderNames: String {
+        switch lang {
+        case .english: return "Show names"
+        case .spanish: return "Mostrar nombres"
+        case .french: return "Afficher les noms"
+        case .german: return "Namen anzeigen"
+        case .japanese: return "名前を表示"
+        case .korean: return "이름 표시"
+        case .chineseSimplified: return "显示名称"
+        }
+    }
+
     var popoverDisplay: String {
         switch lang {
         case .english: return "Popover"
@@ -689,6 +725,16 @@ struct Loc {
             case .japanese: return "残り % + インサイト"
             case .korean: return "남은 % + 인사이트"
             case .chineseSimplified: return "剩余 % + 洞察"
+            }
+        case .bars:
+            switch lang {
+            case .english: return "Bars + Insight"
+            case .spanish: return "Barras + ritmo"
+            case .french: return "Barres + tendance"
+            case .german: return "Balken + Tendenz"
+            case .japanese: return "バー + インサイト"
+            case .korean: return "막대 + 인사이트"
+            case .chineseSimplified: return "进度条 + 洞察"
             }
         }
     }

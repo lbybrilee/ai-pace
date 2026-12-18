@@ -116,13 +116,13 @@ struct CodexProbe: Sendable {
     func numericValue(_ value: Any?) -> Double? {
         switch value {
         case let number as Double:
-            return number
+            return number.isFinite ? number : nil
         case let number as Int:
             return Double(number)
         case let number as NSNumber:
-            return number.doubleValue
+            return number.doubleValue.isFinite ? number.doubleValue : nil
         case let string as String:
-            return Double(string)
+            return Double(string).flatMap { $0.isFinite ? $0 : nil }
         default:
             return nil
         }

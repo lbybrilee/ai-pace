@@ -408,6 +408,8 @@ private struct UsageBar: View {
 // MARK: - Settings
 
 struct SettingsView: View {
+    @AppStorage(MenuBarCornerStyle.defaultsKey) private var cornerStyle = MenuBarCornerStyle.rounded
+    @AppStorage(MenuBarProviderNames.defaultsKey) private var showsProviderNames = true
     @ObservedObject var store: UsageStore
     @AppStorage("selectedTheme") private var selectedThemeID = AppTheme.defaultTheme.id
     @AppStorage(AppTheme.customClaudeAccentDefaultsKey) private var customClaudeAccentHex = ""
@@ -497,6 +499,20 @@ struct SettingsView: View {
 
                 Divider()
 
+                settingRow(loc.menuBarCorners) {
+                    Picker("", selection: $cornerStyle) {
+                        ForEach(MenuBarCornerStyle.allCases) { style in
+                            Text(loc.cornerStyleLabel(style)).tag(style)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .fixedSize()
+                    .frame(width: 180, alignment: .trailing)
+                }
+
+                Divider()
+
                 settingRow(loc.popoverDisplay) {
                     Picker("", selection: $popoverDisplayModeID) {
                         ForEach(PopoverDisplayMode.allCases) { mode in
@@ -526,6 +542,13 @@ struct SettingsView: View {
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, 136)
+
+                Divider()
+
+                settingRow(loc.showProviderNames) {
+                    Toggle("", isOn: $showsProviderNames)
+                        .labelsHidden()
+                }
 
                 Divider()
 
