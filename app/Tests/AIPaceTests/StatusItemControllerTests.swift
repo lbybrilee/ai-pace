@@ -50,6 +50,20 @@ struct StatusItemControllerTests {
 
     @Test
     @MainActor
+    func paceWithoutNameKeepsWarningAndStableWidth() throws {
+        let sizes = try [-100, -21, -6, 0, 6].map { delta in
+            let label = StatusItemLabelView(
+                claudeText: "\(delta)%", codexText: nil,
+                claude: .loading(.claude), codex: .loading(.codex),
+                showsBars: false, theme: .sunset
+            )
+            return try #require(ImageRenderer(content: label).nsImage?.size)
+        }
+        #expect(sizes.allSatisfy { $0 == sizes.first })
+    }
+
+    @Test
+    @MainActor
     func paceWarningColorsFollowDisplayedThresholds() {
         let amber = Color(red: 1, green: 0.78, blue: 0.2)
         let red = Color(red: 1, green: 0.39, blue: 0.42)
@@ -69,6 +83,8 @@ struct StatusItemControllerTests {
             #expect(StatusItemFormatter.countdown(until: now.addingTimeInterval(Double(seconds)), now: now) == expected)
         }
         #expect(StatusItemFormatter.countdown(until: nil) == "--")
+        #expect(StatusItemFormatter.countdown(until: Date(timeIntervalSince1970: .infinity), now: now) == "365d0h")
+        #expect(StatusItemFormatter.countdown(until: Date(timeIntervalSince1970: .nan), now: now) == "--")
     }
 
     @Test

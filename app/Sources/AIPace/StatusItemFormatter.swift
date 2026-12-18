@@ -3,7 +3,8 @@ import Foundation
 enum StatusItemFormatter {
     static func countdown(until reset: Date?, now: Date = .now) -> String {
         guard let reset else { return "--" }
-        let seconds = reset.timeIntervalSince(now)
+        let seconds = min(reset.timeIntervalSince(now), 365 * 86400)
+        guard seconds.isFinite else { return "--" }
         guard seconds > 0 else { return "0m" }
         let minutes = Int(seconds / 60)
         let hours = minutes / 60

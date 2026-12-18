@@ -147,11 +147,14 @@ struct StatusItemLabelView: View {
 
     @ViewBuilder
     private func label(_ text: String) -> some View {
-        if let space = text.lastIndex(of: " "), text.hasSuffix("%"),
-           let delta = Int(text[text.index(after: space)...].dropLast()) {
-            let pace = String(text[text.index(after: space)...])
+        let space = text.lastIndex(of: " ")
+        let paceStart = space.map { text.index(after: $0) } ?? text.startIndex
+        if text.hasSuffix("%"), let delta = Int(text[paceStart...].dropLast()) {
+            let pace = String(text[paceStart...])
             HStack(spacing: 2) {
-                Text(String(text[..<space]))
+                if let space {
+                    Text(String(text[..<space]))
+                }
                 paceLabel(pace, delta: delta)
             }
             .padding(.leading, 6)
@@ -188,6 +191,9 @@ struct StatusItemLabelView: View {
     }
 
     private func fraction(_ window: UsageWindow) -> CGFloat {
-        min(max(window.usedPercentage ?? 0, 0), 100) / 100
+        if let reset = window.resetsAt, reset <= now {
+            return 0
+        }
+        return min(max(window.usedPercentage ?? 0, 0), 100) / 100
     }
 }
