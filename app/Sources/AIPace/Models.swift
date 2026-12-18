@@ -75,12 +75,33 @@ struct AgentStatus: Equatable {
     let message: String?
 }
 
+enum MenuBarCornerStyle: String, CaseIterable, Identifiable {
+    case rounded
+    case round
+
+    static let defaultsKey = "menuBarCornerStyle"
+    var id: String { rawValue }
+
+    static func current(in defaults: UserDefaults = .standard) -> Self {
+        defaults.string(forKey: defaultsKey).flatMap(Self.init(rawValue:)) ?? .rounded
+    }
+}
+
+enum MenuBarProviderNames {
+    static let defaultsKey = "menuBarShowsProviderNames"
+
+    static func isShown(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: defaultsKey) as? Bool ?? true
+    }
+}
+
 enum MenuBarDisplayMode: String, CaseIterable, Identifiable {
     case usage
     case remaining
     case insight
     case usageAndInsight
     case remainingAndInsight
+    case bars
 
     var id: String { rawValue }
 }
@@ -205,6 +226,7 @@ struct ProviderSnapshot {
 }
 
 enum WeeklyPacing {
+
     static func delta(for window: UsageWindow, now: Date = .now) -> Double? {
         guard window.kind == .weekly,
               let used = window.usedPercentage,

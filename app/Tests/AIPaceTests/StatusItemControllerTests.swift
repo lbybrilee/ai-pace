@@ -1,9 +1,104 @@
 import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import AIPace
 
 struct StatusItemControllerTests {
+    @Test
+    @MainActor
+    func indicatorsMatchTheWidestVisibleLabel() throws {
+        for showsBars in [false, true] {
+            func width(_ claude: String?, _ codex: String?) throws -> CGFloat {
+                let label = StatusItemLabelView(
+                    claudeText: claude, codexText: codex,
+                    claude: .loading(.claude), codex: .loading(.codex),
+                    showsBars: showsBars, theme: .sunset
+                )
+                return try #require(ImageRenderer(content: label).nsImage?.size.width)
+            }
+            let wide = "Cl 100/100 +47%"
+            let short = "Cx 3/6 -4%"
+            let widest = try width(wide, nil)
+            #expect(try width(nil, short) < widest)
+            #expect(try width(wide, short) == widest * 2 + 6)
+            #expect(try width(short, wide) == widest * 2 + 6)
+        }
+    }
+
+    @Test
+    @MainActor
+    func paceWarningsKeepIndicatorSizeStable() throws {
+        for showsBars in [false, true] {
+            let sizes = try [-100, -21, -20, -6, -5, 0, 5, 6, 100].map { delta in
+                var snapshot = ProviderSnapshot.loading(.claude)
+                snapshot.fiveHour.usedPercentage = Double(abs(delta))
+                snapshot.fiveHour.resetsAt = Date.now.addingTimeInterval(Double(abs(delta)) * 170)
+                snapshot.weekly.usedPercentage = Double(max(0, -delta))
+                snapshot.weekly.resetsAt = Date.now.addingTimeInterval(604800 * (1 - Double(max(delta, 0)) / 100))
+                let text = showsBars ? "Cl" : "Cl 6/29 \(delta)%"
+                let label = StatusItemLabelView(
+                    claudeText: text, codexText: nil,
+                    claude: snapshot, codex: .loading(.codex),
+                    showsBars: showsBars, theme: .sunset
+                )
+                return try #require(ImageRenderer(content: label).nsImage?.size)
+            }
+            #expect(sizes.allSatisfy { $0 == sizes.first })
+        }
+    }
+
+    @Test
+    @MainActor
+    func paceWarningColorsFollowDisplayedThresholds() {
+        let amber = Color(red: 1, green: 0.78, blue: 0.2)
+        let red = Color(red: 1, green: 0.39, blue: 0.42)
+        #expect(StatusItemLabelView.paceColor(for: -21) == red)
+        #expect(StatusItemLabelView.paceColor(for: -20) == amber)
+        #expect(StatusItemLabelView.paceColor(for: -6) == amber)
+        #expect(StatusItemLabelView.paceColor(for: -5) == .white)
+        #expect(StatusItemLabelView.paceColor(for: 5) == .white)
+        #expect(StatusItemLabelView.paceColor(for: 6) == Color(red: 0.54, green: 0.83, blue: 0.65))
+    }
+
+    @Test
+    func compactResetCountdown() {
+        let now = Date.now
+        for (seconds, expected) in [(0, "0m"), (59, "<1m"), (60, "1m"), (2040, "34m"),
+                                    (3600, "1h0m"), (16440, "4h34m"), (136800, "1d14h")] {
+            #expect(StatusItemFormatter.countdown(until: now.addingTimeInterval(Double(seconds)), now: now) == expected)
+        }
+        #expect(StatusItemFormatter.countdown(until: nil) == "--")
+    }
+
+    @Test
+    func cornerStyleUsesSavedChoiceAndDefaultsToRounded() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        #expect(MenuBarCornerStyle.current(in: defaults) == .rounded)
+        for style in MenuBarCornerStyle.allCases {
+            defaults.set(style.rawValue, forKey: MenuBarCornerStyle.defaultsKey)
+            #expect(MenuBarCornerStyle.current(in: defaults) == style)
+        }
+    }
+
+    @Test
+    @MainActor
+    func hidingProviderNamesNarrowsIntegratedPills() throws {
+        #expect(MenuBarProviderNames.isShown(in: try #require(UserDefaults(suiteName: UUID().uuidString))))
+        func width(showsNames: Bool) throws -> CGFloat {
+            let label = StatusItemLabelView(
+                claudeText: "Cl", codexText: "Cx",
+                claude: .loading(.claude), codex: .loading(.codex),
+                showsBars: true, showsNames: showsNames, theme: .sunset
+            )
+            return try #require(ImageRenderer(content: label).nsImage?.size.width)
+        }
+        #expect(try width(showsNames: false) < width(showsNames: true))
+    }
+
     @Test
     @MainActor
     func popoverHeightBucketsMatchVisibleAgentCounts() {
@@ -26,6 +121,6 @@ struct StatusItemControllerTests {
     func statusItemLengthIsClampedToMinimumVisibleWidth() {
         #expect(StatusItemController.statusItemLength(forContentWidth: 0) == 32)
         #expect(StatusItemController.statusItemLength(forContentWidth: 10) == 32)
-        #expect(StatusItemController.statusItemLength(forContentWidth: 40) == 52)
+        #expect(StatusItemController.statusItemLength(forContentWidth: 40) == 40)
     }
 }

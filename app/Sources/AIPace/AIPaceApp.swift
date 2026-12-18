@@ -1,33 +1,23 @@
 import AppKit
-import SwiftUI
 
 @main
-struct AIPaceApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var store = UsageStore()
-
-    var body: some Scene {
-        let _ = appDelegate.configureIfNeeded(store: store)
-
-        Settings {
-            EmptyView()
-        }
-    }
-}
-
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        withExtendedLifetime(delegate) {
+            app.run()
+        }
+    }
+
     private var statusItemController: StatusItemController?
     private var optionsWindowController: OptionsWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-    }
-
-    func configureIfNeeded(store: UsageStore) {
-        guard statusItemController == nil else {
-            return
-        }
+        let store = UsageStore()
         let openSettings: @MainActor @Sendable () -> Void = { [weak self] in
             guard let self else {
                 return
