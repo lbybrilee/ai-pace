@@ -91,7 +91,7 @@ enum MenuBarProviderNames {
     static let defaultsKey = "menuBarShowsProviderNames"
 
     static func isShown(in defaults: UserDefaults = .standard) -> Bool {
-        defaults.object(forKey: defaultsKey) as? Bool ?? true
+        defaults.object(forKey: defaultsKey) as? Bool ?? false
     }
 }
 
@@ -103,7 +103,14 @@ enum MenuBarDisplayMode: String, CaseIterable, Identifiable {
     case remainingAndInsight
     case bars
 
+    static let defaultsKey = "menuBarDisplayMode"
+    static let defaultValue = MenuBarDisplayMode.bars
+
     var id: String { rawValue }
+
+    static func current(in defaults: UserDefaults = .standard) -> Self {
+        defaults.string(forKey: defaultsKey).flatMap(Self.init(rawValue:)) ?? defaultValue
+    }
 }
 
 enum PopoverDisplayMode: String, CaseIterable, Identifiable {

@@ -169,7 +169,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSPopoverDelegate {
         Timer.publish(every: 60, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in
-                if UserDefaults.standard.string(forKey: "menuBarDisplayMode") == MenuBarDisplayMode.bars.rawValue {
+                if MenuBarDisplayMode.current() == .bars {
                     self?.updateButtonTitle()
                 }
             }
@@ -228,9 +228,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSPopoverDelegate {
         let resolvedTheme = theme ?? AppTheme.resolvedTheme(
             themeID: UserDefaults.standard.string(forKey: "selectedTheme") ?? AppTheme.defaultTheme.id
         )
-        let displayMode = MenuBarDisplayMode(
-            rawValue: UserDefaults.standard.string(forKey: "menuBarDisplayMode") ?? MenuBarDisplayMode.usage.rawValue
-        ) ?? .usage
+        let displayMode = MenuBarDisplayMode.current()
         let claudeStatus = store.agentStatus(for: .claude)
         let codexStatus = store.agentStatus(for: .codex)
         let claudeName = ProviderDisplayName.displayName(for: .claude)

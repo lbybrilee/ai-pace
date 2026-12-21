@@ -28,8 +28,8 @@ struct StatusItemControllerTests {
 
     @Test
     @MainActor
-    func paceWarningsKeepIndicatorSizeStable() throws {
-        for showsBars in [false, true] {
+    func paceWarningsKeepTextIndicatorSizeStable() throws {
+        for showsBars in [false] {
             let sizes = try [-100, -21, -20, -6, -5, 0, 5, 6, 100].map { delta in
                 var snapshot = ProviderSnapshot.loading(.claude)
                 snapshot.fiveHour.usedPercentage = Double(abs(delta))
@@ -46,6 +46,28 @@ struct StatusItemControllerTests {
             }
             #expect(sizes.allSatisfy { $0 == sizes.first })
         }
+    }
+
+    @Test
+    @MainActor
+    func barsPillHugsPaceAndCountdown() throws {
+        func width(delta: Int, fiveHourReset: Double) throws -> CGFloat {
+            var snapshot = ProviderSnapshot.loading(.claude)
+            snapshot.fiveHour.usedPercentage = 40
+            snapshot.fiveHour.resetsAt = Date.now.addingTimeInterval(fiveHourReset)
+            snapshot.weekly.usedPercentage = Double(max(0, -delta))
+            snapshot.weekly.resetsAt = Date.now.addingTimeInterval(604800 * (1 - Double(max(delta, 0)) / 100))
+            let label = StatusItemLabelView(
+                claudeText: "Cl", codexText: nil,
+                claude: snapshot, codex: .loading(.codex),
+                showsBars: true, showsNames: false, theme: .sunset
+            )
+            return try #require(ImageRenderer(content: label).nsImage?.size.width)
+        }
+        // No warning triangle, so no room is kept for one.
+        #expect(try width(delta: 0, fiveHourReset: 9000) < width(delta: -21, fiveHourReset: 9000))
+        // A short five-hour countdown doesn't hold space for a longer one.
+        #expect(try width(delta: 0, fiveHourReset: 1800) <= width(delta: 0, fiveHourReset: 9000))
     }
 
     @Test
@@ -101,9 +123,22 @@ struct StatusItemControllerTests {
     }
 
     @Test
+    func displayModeUsesSavedChoiceAndDefaultsToBars() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        #expect(MenuBarDisplayMode.current(in: defaults) == .bars)
+        for mode in MenuBarDisplayMode.allCases {
+            defaults.set(mode.rawValue, forKey: MenuBarDisplayMode.defaultsKey)
+            #expect(MenuBarDisplayMode.current(in: defaults) == mode)
+        }
+    }
+
+    @Test
     @MainActor
     func hidingProviderNamesNarrowsIntegratedPills() throws {
-        #expect(MenuBarProviderNames.isShown(in: try #require(UserDefaults(suiteName: UUID().uuidString))))
+        #expect(!MenuBarProviderNames.isShown(in: try #require(UserDefaults(suiteName: UUID().uuidString))))
         func width(showsNames: Bool) throws -> CGFloat {
             let label = StatusItemLabelView(
                 claudeText: "Cl", codexText: "Cx",
