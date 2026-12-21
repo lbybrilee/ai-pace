@@ -5,6 +5,24 @@ import Testing
 struct UsageStoreTests {
     @Test
     @MainActor
+    func autoRefreshIntervalDefaultsToFiveMinutesWhenUnset() {
+        let suiteName = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = UsageStore(
+            claudeProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.claude)])),
+            codexProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.codex)])),
+            notificationManager: NotificationManagerSpy(),
+            userDefaults: defaults,
+            startRefreshLoop: false
+        )
+
+        #expect(store.autoRefreshInterval == .fiveMinutes)
+    }
+
+    @Test
+    @MainActor
     func agentStatusAndVisibleSnapshotsReflectAvailability() {
         let suiteName = UUID().uuidString
         let defaults = UserDefaults(suiteName: suiteName)!

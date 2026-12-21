@@ -46,8 +46,8 @@ final class UsageStore: ObservableObject {
         self.launchAtStartupManager = launchAtStartupManager
         self.userDefaults = userDefaults
         refreshNotificationKeys = Set(userDefaults.stringArray(forKey: refreshNotificationDefaultsKey) ?? [])
-        let storedInterval = userDefaults.integer(forKey: autoRefreshIntervalDefaultsKey)
-        autoRefreshInterval = AutoRefreshInterval(rawValue: storedInterval) ?? .defaultValue
+        let storedInterval = userDefaults.object(forKey: autoRefreshIntervalDefaultsKey) as? Int
+        autoRefreshInterval = storedInterval.flatMap(AutoRefreshInterval.init(rawValue:)) ?? .defaultValue
         notificationSound = NotificationSoundOption(
             rawValue: userDefaults.string(forKey: notificationSoundDefaultsKey) ?? NotificationSoundOption.systemDefault.rawValue
         ) ?? .systemDefault
