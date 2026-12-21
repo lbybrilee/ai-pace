@@ -22,7 +22,7 @@ struct MenuContentView: View {
     @AppStorage(AppTheme.customClaudeAccentDefaultsKey) private var customClaudeAccentHex = ""
     @AppStorage(AppTheme.customCodexAccentDefaultsKey) private var customCodexAccentHex = ""
     @AppStorage("appLanguage") private var langID = AppLanguage.english.rawValue
-    @AppStorage("menuBarDisplayMode") private var menuBarDisplayModeID = MenuBarDisplayMode.usage.rawValue
+    @AppStorage(MenuBarDisplayMode.defaultsKey) private var menuBarDisplayModeID = MenuBarDisplayMode.defaultValue.rawValue
 
     private var theme: AppTheme {
         AppTheme.resolvedTheme(
@@ -409,7 +409,7 @@ private struct UsageBar: View {
 
 struct SettingsView: View {
     @AppStorage(MenuBarCornerStyle.defaultsKey) private var cornerStyle = MenuBarCornerStyle.rounded
-    @AppStorage(MenuBarProviderNames.defaultsKey) private var showsProviderNames = true
+    @AppStorage(MenuBarProviderNames.defaultsKey) private var showsProviderNames = false
     @ObservedObject var store: UsageStore
     @AppStorage("selectedTheme") private var selectedThemeID = AppTheme.defaultTheme.id
     @AppStorage(AppTheme.customClaudeAccentDefaultsKey) private var customClaudeAccentHex = ""
@@ -417,7 +417,7 @@ struct SettingsView: View {
     @AppStorage(ProviderDisplayName.customClaudeNameDefaultsKey) private var customClaudeName = ""
     @AppStorage(ProviderDisplayName.customCodexNameDefaultsKey) private var customCodexName = ""
     @AppStorage("appLanguage") private var langID = AppLanguage.english.rawValue
-    @AppStorage("menuBarDisplayMode") private var menuBarDisplayModeID = MenuBarDisplayMode.usage.rawValue
+    @AppStorage(MenuBarDisplayMode.defaultsKey) private var menuBarDisplayModeID = MenuBarDisplayMode.defaultValue.rawValue
     @AppStorage("popoverDisplayMode") private var popoverDisplayModeID = PopoverDisplayMode.usage.rawValue
 
     private var lang: AppLanguage { AppLanguage(rawValue: langID) ?? .english }

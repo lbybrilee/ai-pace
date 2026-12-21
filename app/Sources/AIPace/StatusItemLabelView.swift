@@ -63,13 +63,13 @@ struct StatusItemLabelView: View {
                         if let otherText { Text(otherText).hidden() }
                     }
                 }
-                VStack(spacing: 2) {
+                VStack(alignment: .leading, spacing: 2) {
                     usageRow(snapshot.fiveHour, palette: palette)
                     usageRow(snapshot.weekly, palette: palette)
                 }
                 let delta = WeeklyPacing.delta(for: snapshot.weekly, now: now)
                 paceLabel(WeeklyPacing.formattedDelta(for: snapshot.weekly, now: now) ?? "--",
-                          delta: Int((delta ?? 0).rounded()))
+                          delta: Int((delta ?? 0).rounded()), hugsContent: true)
             }
             .font(.system(size: 11, weight: .semibold))
             .monospacedDigit()
@@ -138,9 +138,7 @@ struct StatusItemLabelView: View {
                 .fontWidth(countdown.count > 5 ? .condensed : .init(-0.13))
                 .monospacedDigit()
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(width: 33, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
+                .fixedSize()
         }
         .frame(height: 9)
     }
@@ -164,7 +162,9 @@ struct StatusItemLabelView: View {
         }
     }
 
-    private func paceLabel(_ pace: String, delta: Int) -> some View {
+    /// The text label keeps a fixed width so it doesn't shift as the pace changes;
+    /// the bars pill hugs the value so there's no empty space before it.
+    private func paceLabel(_ pace: String, delta: Int, hugsContent: Bool = false) -> some View {
         HStack(spacing: 2) {
             if delta < -5 {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -176,9 +176,10 @@ struct StatusItemLabelView: View {
         }
         .font(.system(size: delta <= -100 ? 9 : 11, weight: .semibold))
         .lineLimit(1)
-        .minimumScaleFactor(0.85)
+        .minimumScaleFactor(hugsContent ? 1 : 0.85)
         .foregroundStyle(.white)
-        .frame(width: 44, alignment: .trailing)
+        .frame(width: hugsContent ? nil : 44, alignment: .trailing)
+        .fixedSize(horizontal: hugsContent, vertical: false)
     }
 
     static func paceColor(for delta: Int) -> Color {
