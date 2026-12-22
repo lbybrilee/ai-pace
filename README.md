@@ -73,6 +73,8 @@ It also reads `~/.claude.json -> oauthAccount` for display info only.
 
 **Note:** If macOS asks for Keychain access, that is expected. The app is reading your Claude credentials from Keychain.
 
+**Long-lived tokens:** if your terminal uses a `claude setup-token` token through `CLAUDE_CODE_OAUTH_TOKEN` in your shell profile, AIPace won't see it when it starts at login or from Finder, because those apps don't read shell profiles. Keep the normal login in Keychain for AIPace: run `env -u CLAUDE_CODE_OAUTH_TOKEN claude`, then `/login`. AIPace refreshes that login on its own.
+
 ### Codex
 
 AIPace uses `codex app-server` with your existing Codex login. It launches from your home directory so you do not get workspace trust prompts.
@@ -119,6 +121,7 @@ After launch, look for the Claude and Codex stats in your menu bar.
 | Problem | What to try |
 |---------|-------------|
 | Claude unavailable | Make sure `claude` is installed and logged in, or set `CLAUDE_CODE_OAUTH_TOKEN` |
+| "Auth not found" after logging out of all devices on claude.ai | That logout cancels the Keychain login. Run `env -u CLAUDE_CODE_OAUTH_TOKEN claude`, then `/login` |
 | Claude Keychain prompt | Expected if your credentials are stored in Keychain — just approve it |
 | Codex unavailable | Check that the `codex` CLI is installed, on your `PATH`, and logged in |
 | Codex works in Terminal but not from Xcode | Xcode-launched apps often inherit a different `PATH`; AIPace now augments `PATH` with your login shell and common macOS install directories |
