@@ -6,6 +6,9 @@ The format is based on Keep a Changelog, and this project follows semantic versi
 
 ## [Unreleased]
 
+### Added
+- Antigravity (`agy`) Gemini usage in the menu bar and popover, with its own name and color settings
+
 ## [1.1.2] - 2026-04-25
 
 ### Added

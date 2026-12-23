@@ -4,6 +4,16 @@ import Testing
 
 struct LocalizationAndFormattingTests {
     @Test
+    func antigravityUsesTerminalIconColorWithDarkText() {
+        #expect(AppColorHex.string(from: AppTheme.defaultTheme.antigravityAccent) == "#D7AFFF")
+        #expect(AppColorHex.textColor(on: AppTheme.defaultTheme.antigravityAccent) != .white)
+        for theme in AppTheme.all {
+            #expect(AppColorHex.textColor(on: theme.claudeAccent) == .white)
+            #expect(AppColorHex.textColor(on: theme.codexAccent) == .white)
+        }
+    }
+
+    @Test
     func localizationMapsWindowLabelsAndLoadingMessages() {
         let korean = Loc(lang: .korean)
 

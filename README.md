@@ -6,18 +6,18 @@
 
 **A macOS menu bar app that shows your AI usage.**
 
-AIPace is a lightweight menu bar app that shows your current `5h` and `weekly` usage for Claude and Codex on your Mac. It uses your existing CLI login, so there is nothing extra to sign in to.
+AIPace is a lightweight menu bar app that shows your current `5h` and `weekly` usage for Claude, Codex, and Antigravity on your Mac. It uses your existing CLI login, so there is nothing extra to sign in to.
 
-> This project is unofficial and is not affiliated with, endorsed by, or maintained by Anthropic or OpenAI.
+> This project is unofficial and is not affiliated with, endorsed by, or maintained by Anthropic, OpenAI, or Google.
 
 ## Features
 
 - 🧪 Menu bar app built with SwiftUI
-- 📊 Claude and Codex `5h` and `weekly` usage in one place
+- 📊 Claude, Codex, and Antigravity `5h` and `weekly` usage in one place
 - 🔐 Uses your existing local CLI login
 - 🔔 Optional notifications when a usage window refreshes
 - ⏱️ Refreshes every 5 minutes by default
-- 🎨 Custom Claude and Codex colors
+- 🎨 Custom Claude, Codex, and Antigravity colors
 - 🧠 Pacing insights for the current usage window
 
 ## Screenshots
@@ -53,6 +53,7 @@ AIPace is a lightweight menu bar app that shows your current `5h` and `weekly` u
 - Xcode with Swift 6.2 support, or a Swift 6.2 toolchain
 - `claude` installed and logged in (for Claude usage)
 - `codex` installed and logged in (for Codex usage)
+- `agy` installed and signed in (for Antigravity usage)
 
 ## How It Works
 
@@ -78,6 +79,10 @@ It also reads `~/.claude.json -> oauthAccount` for display info only.
 ### Codex
 
 AIPace uses `codex app-server` with your existing Codex login. It launches from your home directory so you do not get workspace trust prompts.
+
+### Antigravity
+
+AIPace runs `agy usage --json` with your existing Antigravity login. It shows the Gemini models quota; the separate quota for Claude and GPT models inside Antigravity is not shown.
 
 ## Privacy & Security
 

@@ -99,6 +99,18 @@ struct Loc {
         }
     }
 
+    var antigravityColor: String {
+        switch lang {
+        case .english: return "Antigravity Color"
+        case .spanish: return "Color de Antigravity"
+        case .french: return "Couleur de Antigravity"
+        case .german: return "Antigravity-Farbe"
+        case .japanese: return "Antigravity の色"
+        case .korean: return "Antigravity 색상"
+        case .chineseSimplified: return "Antigravity 颜色"
+        }
+    }
+
     var claudeName: String {
         switch lang {
         case .english: return "Claude Name"
@@ -120,6 +132,18 @@ struct Loc {
         case .japanese: return "Codex の名前"
         case .korean: return "Codex 이름"
         case .chineseSimplified: return "Codex 名称"
+        }
+    }
+
+    var antigravityName: String {
+        switch lang {
+        case .english: return "Antigravity Name"
+        case .spanish: return "Nombre de Antigravity"
+        case .french: return "Nom de Antigravity"
+        case .german: return "Antigravity-Name"
+        case .japanese: return "Antigravity の名前"
+        case .korean: return "Antigravity 이름"
+        case .chineseSimplified: return "Antigravity 名称"
         }
     }
 
@@ -912,6 +936,26 @@ struct Loc {
             case .japanese: return "Terminal で `codex` を実行し、その後 `/login` を実行してください。"
             case .korean: return "터미널에서 `codex`를 실행한 다음 `/login`을 실행하세요."
             case .chineseSimplified: return "在终端运行 `codex`，然后执行 `/login`。"
+            }
+        case (.antigravity, .notInstalled):
+            switch lang {
+            case .english: return "Install the Antigravity CLI and make sure `agy` is on PATH."
+            case .spanish: return "Instala la CLI de Antigravity y asegúrate de que `agy` esté en PATH."
+            case .french: return "Installez l'interface CLI Antigravity et assurez-vous que `agy` est dans le PATH."
+            case .german: return "Installiere die Antigravity-CLI und stelle sicher, dass `agy` im PATH liegt."
+            case .japanese: return "Antigravity CLI をインストールし、`agy` が PATH にあることを確認してください。"
+            case .korean: return "Antigravity CLI를 설치하고 `agy`가 PATH에 있는지 확인하세요."
+            case .chineseSimplified: return "安装 Antigravity CLI，并确保 `agy` 已加入 PATH。"
+            }
+        case (.antigravity, .notLoggedIn):
+            switch lang {
+            case .english: return "Run `agy` in Terminal and sign in."
+            case .spanish: return "Ejecuta `agy` en Terminal e inicia sesión."
+            case .french: return "Lancez `agy` dans le Terminal et connectez-vous."
+            case .german: return "Starte `agy` im Terminal und melde dich an."
+            case .japanese: return "Terminal で `agy` を実行し、サインインしてください。"
+            case .korean: return "터미널에서 `agy`를 실행하고 로그인하세요."
+            case .chineseSimplified: return "在终端运行 `agy` 并登录。"
             }
         case (_, .rateLimited):
             switch lang {

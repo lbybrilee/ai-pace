@@ -156,7 +156,7 @@ struct StatusItemControllerTests {
         #expect(StatusItemController.popoverHeight(forVisibleSnapshotCount: 0) == 220)
         #expect(StatusItemController.popoverHeight(forVisibleSnapshotCount: 1) == 250)
         #expect(StatusItemController.popoverHeight(forVisibleSnapshotCount: 2) == 380)
-        #expect(StatusItemController.popoverHeight(forVisibleSnapshotCount: 5) == 380)
+        #expect(StatusItemController.popoverHeight(forVisibleSnapshotCount: 3) == 510)
     }
 
     @Test
@@ -165,6 +165,7 @@ struct StatusItemControllerTests {
         #expect(StatusItemLabelView.resolvedFallbackText(claudeText: " ", codexText: "\n") == "AIPace")
         #expect(StatusItemLabelView.resolvedFallbackText(claudeText: "Cl 12/34", codexText: nil) == nil)
         #expect(StatusItemLabelView.resolvedFallbackText(claudeText: nil, codexText: "Cx 56/78") == nil)
+        #expect(StatusItemLabelView.resolvedFallbackText(claudeText: nil, codexText: nil, antigravityText: "Ag 3/6") == nil)
     }
 
     @Test

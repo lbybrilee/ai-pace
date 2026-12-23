@@ -175,9 +175,9 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSPopoverDelegate {
             }
             .store(in: &cancellables)
 
-        Publishers.CombineLatest(store.$claude, store.$codex)
+        Publishers.CombineLatest3(store.$claude, store.$codex, store.$antigravity)
             .receive(on: RunLoop.main)
-            .sink { [weak self] _, _ in
+            .sink { [weak self] _, _, _ in
                 self?.updateButtonTitle()
                 self?.updatePopoverLayout()
             }
@@ -231,8 +231,10 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSPopoverDelegate {
         let displayMode = MenuBarDisplayMode.current()
         let claudeStatus = store.agentStatus(for: .claude)
         let codexStatus = store.agentStatus(for: .codex)
+        let antigravityStatus = store.agentStatus(for: .antigravity)
         let claudeName = ProviderDisplayName.displayName(for: .claude)
         let codexName = ProviderDisplayName.displayName(for: .codex)
+        let antigravityName = ProviderDisplayName.displayName(for: .antigravity)
         let showsNames = MenuBarProviderNames.isShown()
         func label(_ name: String, snapshot: ProviderSnapshot) -> String {
             if displayMode == .bars { return name }
@@ -244,8 +246,15 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSPopoverDelegate {
         let codexText = codexStatus.availability.showsInPopover
             ? label(codexName, snapshot: store.codex)
             : nil
+        let antigravityText = antigravityStatus.availability.showsInPopover
+            ? label(antigravityName, snapshot: store.antigravity)
+            : nil
 
-        let usesFallbackLabel = StatusItemLabelView.resolvedFallbackText(claudeText: claudeText, codexText: codexText) != nil
+        let usesFallbackLabel = StatusItemLabelView.resolvedFallbackText(
+            claudeText: claudeText,
+            codexText: codexText,
+            antigravityText: antigravityText
+        ) != nil
         if usesFallbackLabel, !isUsingFallbackLabel {
             logger.info("Using fallback status item label")
         }
@@ -254,8 +263,10 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSPopoverDelegate {
         return StatusItemLabelView(
             claudeText: claudeText,
             codexText: codexText,
+            antigravityText: antigravityText,
             claude: store.claude,
             codex: store.codex,
+            antigravity: store.antigravity,
             showsBars: displayMode == .bars,
             showsNames: showsNames,
             cornerStyle: MenuBarCornerStyle.current(),
@@ -305,8 +316,10 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSPopoverDelegate {
             return 220
         case 1:
             return 250
-        default:
+        case 2:
             return 380
+        default:
+            return 510
         }
     }
 

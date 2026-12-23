@@ -3,12 +3,14 @@ import Foundation
 enum ProviderKind: String {
     case claude = "Claude"
     case codex = "Codex"
+    case antigravity = "Antigravity"
 }
 
 enum ProviderDisplayName {
     static let maxLength = 7
     static let customClaudeNameDefaultsKey = "customClaudeName"
     static let customCodexNameDefaultsKey = "customCodexName"
+    static let customAntigravityNameDefaultsKey = "customAntigravityName"
 
     static func defaultsKey(for provider: ProviderKind) -> String {
         switch provider {
@@ -16,6 +18,8 @@ enum ProviderDisplayName {
             return customClaudeNameDefaultsKey
         case .codex:
             return customCodexNameDefaultsKey
+        case .antigravity:
+            return customAntigravityNameDefaultsKey
         }
     }
 
@@ -25,6 +29,8 @@ enum ProviderDisplayName {
             return "Cl"
         case .codex:
             return "Cx"
+        case .antigravity:
+            return "Ag"
         }
     }
 

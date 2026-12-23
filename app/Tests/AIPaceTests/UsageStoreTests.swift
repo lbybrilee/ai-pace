@@ -13,6 +13,7 @@ struct UsageStoreTests {
         let store = UsageStore(
             claudeProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.claude)])),
             codexProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.codex)])),
+            antigravityProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.antigravity)])),
             notificationManager: NotificationManagerSpy(),
             userDefaults: defaults,
             startRefreshLoop: false
@@ -31,6 +32,7 @@ struct UsageStoreTests {
         let store = UsageStore(
             claudeProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.claude)])),
             codexProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.codex)])),
+            antigravityProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.antigravity)])),
             notificationManager: NotificationManagerSpy(),
             userDefaults: defaults,
             startRefreshLoop: false
@@ -40,7 +42,13 @@ struct UsageStoreTests {
 
         #expect(store.agentStatus(for: ProviderKind.claude).availability == AgentAvailability.available)
         #expect(store.agentStatus(for: ProviderKind.codex).availability == AgentAvailability.notInstalled)
+        store.antigravity = makeSnapshot(.antigravity, fiveHourMessage: "agy is not installed or not on PATH.")
+        #expect(store.agentStatus(for: .antigravity).availability == .notInstalled)
         #expect(store.visibleSnapshots.map { $0.provider } == [ProviderKind.claude])
+        store.antigravity = makeSnapshot(.antigravity, fiveHourMessage: "Error: Please sign in to view account usage.")
+        #expect(store.agentStatus(for: .antigravity).availability == .notLoggedIn)
+        store.antigravity = makeSnapshot(.antigravity, fiveHourUsed: 3, weeklyUsed: 6)
+        #expect(store.visibleSnapshots.map { $0.provider } == [.claude, .antigravity])
         #expect(store.hasVisibleSnapshots)
         #expect(store.menuBarTitle == "Cl 15/45  Cx --/--")
 
@@ -67,6 +75,7 @@ struct UsageStoreTests {
         let store = UsageStore(
             claudeProbe: ProbeStub(queue: claudeQueue),
             codexProbe: ProbeStub(queue: codexQueue),
+            antigravityProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.antigravity)])),
             notificationManager: NotificationManagerSpy(),
             userDefaults: defaults,
             startRefreshLoop: false
@@ -102,6 +111,7 @@ struct UsageStoreTests {
         let store = UsageStore(
             claudeProbe: ProbeStub(queue: claudeQueue),
             codexProbe: ProbeStub(queue: codexQueue),
+            antigravityProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.antigravity)])),
             notificationManager: NotificationManagerSpy(),
             userDefaults: defaults,
             startRefreshLoop: false
@@ -142,6 +152,7 @@ struct UsageStoreTests {
             codexProbe: ProbeStub(queue: ProbeQueue([
                 makeSnapshot(.codex, fiveHourUsed: 10, weeklyUsed: 20),
             ])),
+            antigravityProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.antigravity)])),
             notificationManager: notificationManager,
             userDefaults: defaults,
             startRefreshLoop: false
@@ -174,6 +185,7 @@ struct UsageStoreTests {
             codexProbe: ProbeStub(queue: ProbeQueue([
                 makeSnapshot(.codex, fiveHourUsed: 0, weeklyUsed: 0, fiveHourReset: currentReset, weeklyReset: currentReset),
             ])),
+            antigravityProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.antigravity)])),
             notificationManager: notificationManager,
             userDefaults: defaults,
             startRefreshLoop: false
@@ -197,6 +209,7 @@ struct UsageStoreTests {
         let store = UsageStore(
             claudeProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.claude)])),
             codexProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.codex)])),
+            antigravityProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.antigravity)])),
             notificationManager: notificationManager,
             userDefaults: defaults,
             startRefreshLoop: false
@@ -234,6 +247,7 @@ struct UsageStoreTests {
         let store = UsageStore(
             claudeProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.claude)])),
             codexProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.codex)])),
+            antigravityProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.antigravity)])),
             notificationManager: notificationManager,
             userDefaults: defaults,
             startRefreshLoop: false
@@ -258,6 +272,7 @@ struct UsageStoreTests {
         let store = UsageStore(
             claudeProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.claude)])),
             codexProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.codex)])),
+            antigravityProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.antigravity)])),
             notificationManager: NotificationManagerSpy(),
             userDefaults: defaults,
             startRefreshLoop: false
@@ -288,6 +303,7 @@ struct UsageStoreTests {
                 snapshot: makeSnapshot(.codex, fiveHourUsed: 30, weeklyUsed: 40),
                 counter: codexCounter
             ),
+            antigravityProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.antigravity)])),
             notificationManager: NotificationManagerSpy(),
             userDefaults: defaults,
             startRefreshLoop: true
@@ -326,6 +342,7 @@ struct UsageStoreTests {
                 snapshot: makeSnapshot(.codex, fiveHourUsed: 30, weeklyUsed: 40),
                 counter: codexCounter
             ),
+            antigravityProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.antigravity)])),
             notificationManager: NotificationManagerSpy(),
             userDefaults: defaults,
             startRefreshLoop: true
@@ -360,6 +377,7 @@ struct UsageStoreTests {
         let store = UsageStore(
             claudeProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.claude)])),
             codexProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.codex)])),
+            antigravityProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.antigravity)])),
             notificationManager: notificationManager,
             userDefaults: defaults,
             startRefreshLoop: false
@@ -386,6 +404,7 @@ struct UsageStoreTests {
         let store = UsageStore(
             claudeProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.claude)])),
             codexProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.codex)])),
+            antigravityProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.antigravity)])),
             notificationManager: NotificationManagerSpy(),
             launchAtStartupManager: launchManager,
             userDefaults: defaults,
@@ -422,6 +441,7 @@ struct UsageStoreTests {
         let store = UsageStore(
             claudeProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.claude)])),
             codexProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.codex)])),
+            antigravityProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.antigravity)])),
             notificationManager: NotificationManagerSpy(),
             launchAtStartupManager: launchManager,
             userDefaults: defaults,
