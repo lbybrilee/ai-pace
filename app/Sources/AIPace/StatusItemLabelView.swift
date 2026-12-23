@@ -12,6 +12,8 @@ struct StatusItemLabelView: View {
     let showsBars: Bool
     var showsNames = true
     var cornerStyle = MenuBarCornerStyle.rounded
+    /// Tightens the bars pills, without dropping any values, so all of them fit beside a notch.
+    var isCompact = false
     let theme: AppTheme
 
     private let now = Date.now
@@ -22,7 +24,7 @@ struct StatusItemLabelView: View {
         let visibleAntigravityText = Self.visibleText(antigravityText)
         let visibleTexts = [visibleClaudeText, visibleCodexText, visibleAntigravityText].compactMap { $0 }
 
-        HStack(spacing: 6) {
+        HStack(spacing: isCompact ? 3 : 6) {
             if let claudeText = visibleClaudeText {
                 pill(text: claudeText, matching: visibleTexts, color: theme.claudeAccent, snapshot: claude)
             }
@@ -64,7 +66,7 @@ struct StatusItemLabelView: View {
     private func pill(text: String, matching allTexts: [String] = [], color: Color, snapshot: ProviderSnapshot? = nil) -> some View {
         if showsBars, let snapshot {
             let palette = BarPalette(provider: snapshot.provider, accent: color)
-            HStack(spacing: 4) {
+            HStack(spacing: isCompact ? 3 : 4) {
                 if showsNames {
                     ZStack {
                         Text(text)
@@ -82,8 +84,7 @@ struct StatusItemLabelView: View {
             .font(.system(size: 11, weight: .semibold))
             .monospacedDigit()
             .foregroundStyle(AppColorHex.textColor(on: palette.container))
-            .padding(.leading, 6 + roundInset)
-            .padding(.trailing, 6 + roundInset)
+            .padding(.horizontal, (isCompact ? 4 : 6) + roundInset)
             .frame(height: 22)
             .background(palette.container)
             .clipShape(pillShape)
@@ -132,7 +133,7 @@ struct StatusItemLabelView: View {
     }
 
     private func usageRow(_ window: UsageWindow, palette: BarPalette) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: isCompact ? 3 : 4) {
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     palette.track.background(Color.black)
@@ -140,13 +141,13 @@ struct StatusItemLabelView: View {
                         .frame(width: geometry.size.width * fraction(window))
                 }
             }
-            .frame(width: 30, height: 6)
+            .frame(width: isCompact ? 18 : 30, height: 6)
             .clipShape(Capsule(style: .continuous))
 
             let countdown = StatusItemFormatter.countdown(until: window.resetsAt, now: now)
             Text(countdown)
                 .font(.system(size: 10.5, weight: .semibold))
-                .fontWidth(countdown.count > 5 ? .condensed : .init(-0.13))
+                .fontWidth(isCompact || countdown.count > 5 ? .condensed : .init(-0.13))
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()

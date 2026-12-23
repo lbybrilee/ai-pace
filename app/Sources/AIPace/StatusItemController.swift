@@ -175,6 +175,14 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSPopoverDelegate {
             }
             .store(in: &cancellables)
 
+        // A notched screen coming or going changes how much room the label has.
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.updateButtonTitle()
+            }
+            .store(in: &cancellables)
+
         Publishers.CombineLatest3(store.$claude, store.$codex, store.$antigravity)
             .receive(on: RunLoop.main)
             .sink { [weak self] _, _, _ in
@@ -270,6 +278,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSPopoverDelegate {
             showsBars: displayMode == .bars,
             showsNames: showsNames,
             cornerStyle: MenuBarCornerStyle.current(),
+            isCompact: NSScreen.screens.contains { $0.safeAreaInsets.top > 0 },
             theme: resolvedTheme
         )
     }

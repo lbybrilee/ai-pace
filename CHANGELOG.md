@@ -8,6 +8,7 @@ The format is based on Keep a Changelog, and this project follows semantic versi
 
 ### Added
 - Antigravity (`agy`) Gemini usage in the menu bar and popover, with its own name and color settings
+- Tighter menu bar bars when a screen with a notch is connected, so all three providers fit
 
 ## [1.1.2] - 2026-04-25
 
