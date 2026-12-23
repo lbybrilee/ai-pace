@@ -5,11 +5,15 @@ struct StatusItemLabelView: View {
 
     let claudeText: String?
     let codexText: String?
+    var antigravityText: String? = nil
     let claude: ProviderSnapshot
     let codex: ProviderSnapshot
+    var antigravity = ProviderSnapshot.loading(.antigravity)
     let showsBars: Bool
     var showsNames = true
     var cornerStyle = MenuBarCornerStyle.rounded
+    /// Tightens the bars pills, without dropping any values, so all of them fit beside a notch.
+    var isCompact = false
     let theme: AppTheme
 
     private let now = Date.now
@@ -17,17 +21,23 @@ struct StatusItemLabelView: View {
     var body: some View {
         let visibleClaudeText = Self.visibleText(claudeText)
         let visibleCodexText = Self.visibleText(codexText)
+        let visibleAntigravityText = Self.visibleText(antigravityText)
+        let visibleTexts = [visibleClaudeText, visibleCodexText, visibleAntigravityText].compactMap { $0 }
 
-        HStack(spacing: 6) {
+        HStack(spacing: isCompact ? 3 : 6) {
             if let claudeText = visibleClaudeText {
-                pill(text: claudeText, matching: visibleCodexText, color: theme.claudeAccent, snapshot: claude)
+                pill(text: claudeText, matching: visibleTexts, color: theme.claudeAccent, snapshot: claude)
             }
             if let codexText = visibleCodexText {
-                pill(text: codexText, matching: visibleClaudeText, color: theme.codexAccent, snapshot: codex)
+                pill(text: codexText, matching: visibleTexts, color: theme.codexAccent, snapshot: codex)
+            }
+            if let antigravityText = visibleAntigravityText {
+                pill(text: antigravityText, matching: visibleTexts, color: theme.antigravityAccent, snapshot: antigravity)
             }
             if let fallbackText = Self.resolvedFallbackText(
                 claudeText: visibleClaudeText,
-                codexText: visibleCodexText
+                codexText: visibleCodexText,
+                antigravityText: visibleAntigravityText
             ) {
                 pill(text: fallbackText, color: Color(red: 0.36, green: 0.38, blue: 0.42))
             }
@@ -37,8 +47,8 @@ struct StatusItemLabelView: View {
         .allowsHitTesting(false)
     }
 
-    nonisolated static func resolvedFallbackText(claudeText: String?, codexText: String?) -> String? {
-        guard visibleText(claudeText) == nil, visibleText(codexText) == nil else {
+    nonisolated static func resolvedFallbackText(claudeText: String?, codexText: String?, antigravityText: String? = nil) -> String? {
+        guard visibleText(claudeText) == nil, visibleText(codexText) == nil, visibleText(antigravityText) == nil else {
             return nil
         }
         return defaultFallbackText
@@ -53,14 +63,14 @@ struct StatusItemLabelView: View {
     }
 
     @ViewBuilder
-    private func pill(text: String, matching otherText: String? = nil, color: Color, snapshot: ProviderSnapshot? = nil) -> some View {
+    private func pill(text: String, matching allTexts: [String] = [], color: Color, snapshot: ProviderSnapshot? = nil) -> some View {
         if showsBars, let snapshot {
             let palette = BarPalette(provider: snapshot.provider, accent: color)
-            HStack(spacing: 4) {
+            HStack(spacing: isCompact ? 3 : 4) {
                 if showsNames {
                     ZStack {
                         Text(text)
-                        if let otherText { Text(otherText).hidden() }
+                        ForEach(allTexts, id: \.self) { Text($0).hidden() }
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {
@@ -73,20 +83,19 @@ struct StatusItemLabelView: View {
             }
             .font(.system(size: 11, weight: .semibold))
             .monospacedDigit()
-            .foregroundStyle(.white)
-            .padding(.leading, 6 + roundInset)
-            .padding(.trailing, 6 + roundInset)
+            .foregroundStyle(AppColorHex.textColor(on: palette.container))
+            .padding(.horizontal, (isCompact ? 4 : 6) + roundInset)
             .frame(height: 22)
             .background(palette.container)
             .clipShape(pillShape)
         } else {
             ZStack {
                 label(text)
-                if let otherText { label(otherText).hidden() }
+                ForEach(allTexts, id: \.self) { label($0).hidden() }
             }
             .font(.system(size: 11, weight: .semibold))
             .monospacedDigit()
-            .foregroundStyle(.white)
+            .foregroundStyle(AppColorHex.textColor(on: color))
             .padding(.vertical, 3)
             .padding(.horizontal, roundInset)
             .background(color)
@@ -106,12 +115,15 @@ struct StatusItemLabelView: View {
         let fill: Color
 
         init(provider: ProviderKind, accent: Color) {
-            let claude = provider == .claude
-            let standard = claude ? AppTheme.defaultTheme.claudeAccent : AppTheme.defaultTheme.codexAccent
-            if accent == standard {
-                container = AppColorHex.color(from: claude ? "#D2703C" : "#596DDB") ?? accent
-                track = AppColorHex.color(from: claude ? "#51301F" : "#25316B") ?? .black
-                fill = AppColorHex.color(from: claude ? "#FFD0A3" : "#C7D1FF") ?? .white
+            let standard: (accent: Color, container: String, track: String, fill: String) = switch provider {
+            case .claude: (AppTheme.defaultTheme.claudeAccent, "#D2703C", "#51301F", "#FFD0A3")
+            case .codex: (AppTheme.defaultTheme.codexAccent, "#596DDB", "#25316B", "#C7D1FF")
+            case .antigravity: (AppTheme.defaultTheme.antigravityAccent, "#9C6BD3", "#49326A", "#E7CFFF")
+            }
+            if accent == standard.accent {
+                container = AppColorHex.color(from: standard.container) ?? accent
+                track = AppColorHex.color(from: standard.track) ?? .black
+                fill = AppColorHex.color(from: standard.fill) ?? .white
             } else {
                 container = accent
                 track = accent.opacity(0.45)
@@ -121,7 +133,7 @@ struct StatusItemLabelView: View {
     }
 
     private func usageRow(_ window: UsageWindow, palette: BarPalette) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: isCompact ? 3 : 4) {
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     palette.track.background(Color.black)
@@ -129,13 +141,13 @@ struct StatusItemLabelView: View {
                         .frame(width: geometry.size.width * fraction(window))
                 }
             }
-            .frame(width: 30, height: 6)
+            .frame(width: isCompact ? 18 : 30, height: 6)
             .clipShape(Capsule(style: .continuous))
 
             let countdown = StatusItemFormatter.countdown(until: window.resetsAt, now: now)
             Text(countdown)
                 .font(.system(size: 10.5, weight: .semibold))
-                .fontWidth(countdown.count > 5 ? .condensed : .init(-0.13))
+                .fontWidth(isCompact || countdown.count > 5 ? .condensed : .init(-0.13))
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()
@@ -177,7 +189,6 @@ struct StatusItemLabelView: View {
         .font(.system(size: delta <= -100 ? 9 : 11, weight: .semibold))
         .lineLimit(1)
         .minimumScaleFactor(hugsContent ? 1 : 0.85)
-        .foregroundStyle(.white)
         .frame(width: hugsContent ? nil : 44, alignment: .trailing)
         .fixedSize(horizontal: hugsContent, vertical: false)
     }

@@ -2,12 +2,14 @@ import AppKit
 import SwiftUI
 
 private extension ProviderKind {
-    var dashboardURL: URL {
+    var dashboardURL: URL? {
         switch self {
         case .claude:
             return URL(string: "https://claude.ai/settings/usage")!
         case .codex:
             return URL(string: "https://chatgpt.com/codex/cloud/settings/analytics#usage")!
+        case .antigravity:
+            return nil
         }
     }
 }
@@ -21,6 +23,7 @@ struct MenuContentView: View {
     @AppStorage("selectedTheme") private var selectedThemeID = AppTheme.defaultTheme.id
     @AppStorage(AppTheme.customClaudeAccentDefaultsKey) private var customClaudeAccentHex = ""
     @AppStorage(AppTheme.customCodexAccentDefaultsKey) private var customCodexAccentHex = ""
+    @AppStorage(AppTheme.customAntigravityAccentDefaultsKey) private var customAntigravityAccentHex = ""
     @AppStorage("appLanguage") private var langID = AppLanguage.english.rawValue
     @AppStorage(MenuBarDisplayMode.defaultsKey) private var menuBarDisplayModeID = MenuBarDisplayMode.defaultValue.rawValue
 
@@ -28,7 +31,8 @@ struct MenuContentView: View {
         AppTheme.resolvedTheme(
             themeID: selectedThemeID,
             customClaudeAccentHex: customClaudeAccentHex,
-            customCodexAccentHex: customCodexAccentHex
+            customCodexAccentHex: customCodexAccentHex,
+            customAntigravityAccentHex: customAntigravityAccentHex
         )
     }
     private var lang: AppLanguage { AppLanguage(rawValue: langID) ?? .english }
@@ -121,6 +125,8 @@ struct MenuContentView: View {
             return theme.claudeAccent
         case .codex:
             return theme.codexAccent
+        case .antigravity:
+            return theme.antigravityAccent
         }
     }
 
@@ -211,15 +217,17 @@ private struct ProviderCard: View {
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
-                Button {
-                    NSWorkspace.shared.open(snapshot.provider.dashboardURL)
-                } label: {
-                    Image(systemName: "arrow.up.right.square")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.secondary)
+                if let dashboardURL = snapshot.provider.dashboardURL {
+                    Button {
+                        NSWorkspace.shared.open(dashboardURL)
+                    } label: {
+                        Image(systemName: "arrow.up.right.square")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .pointerOnHover()
                 }
-                .buttonStyle(.plain)
-                .pointerOnHover()
             }
 
             // Usage rows
@@ -414,8 +422,10 @@ struct SettingsView: View {
     @AppStorage("selectedTheme") private var selectedThemeID = AppTheme.defaultTheme.id
     @AppStorage(AppTheme.customClaudeAccentDefaultsKey) private var customClaudeAccentHex = ""
     @AppStorage(AppTheme.customCodexAccentDefaultsKey) private var customCodexAccentHex = ""
+    @AppStorage(AppTheme.customAntigravityAccentDefaultsKey) private var customAntigravityAccentHex = ""
     @AppStorage(ProviderDisplayName.customClaudeNameDefaultsKey) private var customClaudeName = ""
     @AppStorage(ProviderDisplayName.customCodexNameDefaultsKey) private var customCodexName = ""
+    @AppStorage(ProviderDisplayName.customAntigravityNameDefaultsKey) private var customAntigravityName = ""
     @AppStorage("appLanguage") private var langID = AppLanguage.english.rawValue
     @AppStorage(MenuBarDisplayMode.defaultsKey) private var menuBarDisplayModeID = MenuBarDisplayMode.defaultValue.rawValue
     @AppStorage("popoverDisplayMode") private var popoverDisplayModeID = PopoverDisplayMode.usage.rawValue
@@ -537,6 +547,12 @@ struct SettingsView: View {
                     AgentNameField(customName: $customCodexName, provider: .codex)
                 }
 
+                Divider()
+
+                settingRow(loc.antigravityName) {
+                    AgentNameField(customName: $customAntigravityName, provider: .antigravity)
+                }
+
                 Text(loc.agentNamesDesc)
                     .font(.system(size: 11))
                     .foregroundStyle(.tertiary)
@@ -557,6 +573,10 @@ struct SettingsView: View {
                 Divider()
 
                 AgentStatusRow(status: store.agentStatus(for: .codex))
+
+                Divider()
+
+                AgentStatusRow(status: store.agentStatus(for: .antigravity))
             }
 
             settingsCard(title: loc.notifications) {
@@ -639,6 +659,16 @@ struct SettingsView: View {
                     AccentColorControl(
                         hexValue: $customCodexAccentHex,
                         fallbackColor: baseTheme.codexAccent,
+                        resetLabel: loc.reset
+                    )
+                }
+
+                Divider()
+
+                settingRow(loc.antigravityColor) {
+                    AccentColorControl(
+                        hexValue: $customAntigravityAccentHex,
+                        fallbackColor: baseTheme.antigravityAccent,
                         resetLabel: loc.reset
                     )
                 }

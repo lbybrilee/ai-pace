@@ -7,11 +7,13 @@ protocol ProviderSnapshotFetching: Sendable {
 
 extension ClaudeProbe: ProviderSnapshotFetching {}
 extension CodexProbe: ProviderSnapshotFetching {}
+extension AntigravityProbe: ProviderSnapshotFetching {}
 
 @MainActor
 final class UsageStore: ObservableObject {
     @Published var claude = ProviderSnapshot.loading(.claude)
     @Published var codex = ProviderSnapshot.loading(.codex)
+    @Published var antigravity = ProviderSnapshot.loading(.antigravity)
     @Published var lastUpdated: Date?
     @Published var isRefreshing = false
     @Published private(set) var refreshNotificationKeys: Set<String>
@@ -23,6 +25,7 @@ final class UsageStore: ObservableObject {
 
     private let claudeProbe: any ProviderSnapshotFetching
     private let codexProbe: any ProviderSnapshotFetching
+    private let antigravityProbe: any ProviderSnapshotFetching
     private let notificationManager: any NotificationManaging
     private let launchAtStartupManager: any LaunchAtStartupManaging
     private let userDefaults: UserDefaults
@@ -35,6 +38,7 @@ final class UsageStore: ObservableObject {
     init(
         claudeProbe: any ProviderSnapshotFetching = ClaudeProbe(),
         codexProbe: any ProviderSnapshotFetching = CodexProbe(),
+        antigravityProbe: any ProviderSnapshotFetching = AntigravityProbe(),
         notificationManager: any NotificationManaging = NotificationManager(),
         launchAtStartupManager: any LaunchAtStartupManaging = LaunchAtStartupManager(),
         userDefaults: UserDefaults = .standard,
@@ -42,6 +46,7 @@ final class UsageStore: ObservableObject {
     ) {
         self.claudeProbe = claudeProbe
         self.codexProbe = codexProbe
+        self.antigravityProbe = antigravityProbe
         self.notificationManager = notificationManager
         self.launchAtStartupManager = launchAtStartupManager
         self.userDefaults = userDefaults
@@ -69,7 +74,7 @@ final class UsageStore: ObservableObject {
     }
 
     var visibleSnapshots: [ProviderSnapshot] {
-        [claude, codex].filter { agentStatus(for: $0.provider).availability.showsInPopover }
+        [claude, codex, antigravity].filter { agentStatus(for: $0.provider).availability.showsInPopover }
     }
 
     var hasVisibleSnapshots: Bool {
@@ -83,24 +88,30 @@ final class UsageStore: ObservableObject {
 
         let previousClaude = claude
         let previousCodex = codex
+        let previousAntigravity = antigravity
 
         async let claudeSnapshot = claudeProbe.fetch()
         async let codexSnapshot = codexProbe.fetch()
+        async let antigravitySnapshot = antigravityProbe.fetch()
 
         let newClaude = await claudeSnapshot
         let newCodex = await codexSnapshot
+        let newAntigravity = await antigravitySnapshot
 
         let (resolvedClaude, claudePreserved) = mergedSnapshot(previous: previousClaude, current: newClaude)
         let (resolvedCodex, codexPreserved) = mergedSnapshot(previous: previousCodex, current: newCodex)
+        let (resolvedAntigravity, antigravityPreserved) = mergedSnapshot(previous: previousAntigravity, current: newAntigravity)
 
         claude = resolvedClaude
         codex = resolvedCodex
-        if !claudePreserved || !codexPreserved {
+        antigravity = resolvedAntigravity
+        if !claudePreserved || !codexPreserved || !antigravityPreserved {
             lastUpdated = Date()
         }
 
         await notifyIfWindowRefreshed(previous: previousClaude, current: resolvedClaude)
         await notifyIfWindowRefreshed(previous: previousCodex, current: resolvedCodex)
+        await notifyIfWindowRefreshed(previous: previousAntigravity, current: resolvedAntigravity)
     }
 
     func setAutoRefreshInterval(_ interval: AutoRefreshInterval) {
@@ -187,6 +198,8 @@ final class UsageStore: ObservableObject {
             return classifyClaudeStatus(message: message)
         case .codex:
             return classifyCodexStatus(message: message)
+        case .antigravity:
+            return classifyAntigravityStatus(message: message)
         }
     }
 
@@ -261,6 +274,8 @@ final class UsageStore: ObservableObject {
             return claude
         case .codex:
             return codex
+        case .antigravity:
+            return antigravity
         }
     }
 
@@ -344,6 +359,19 @@ final class UsageStore: ObservableObject {
         }
 
         return AgentStatus(provider: .codex, availability: .error(message), message: message)
+    }
+
+    private func classifyAntigravityStatus(message: String) -> AgentStatus {
+        let normalized = message.lowercased()
+
+        if normalized.contains("not installed or not on path") {
+            return AgentStatus(provider: .antigravity, availability: .notInstalled, message: message)
+        }
+        if normalized.contains("please sign in") {
+            return AgentStatus(provider: .antigravity, availability: .notLoggedIn, message: message)
+        }
+
+        return AgentStatus(provider: .antigravity, availability: .error(message), message: message)
     }
 
     private func startRefreshLoop() {

@@ -152,11 +152,35 @@ struct StatusItemControllerTests {
 
     @Test
     @MainActor
+    func compactBarsLeaveRoomBesideTheNotch() throws {
+        func width(isCompact: Bool) throws -> CGFloat {
+            func snapshot(_ provider: ProviderKind) -> ProviderSnapshot {
+                makeSnapshot(
+                    provider, fiveHourUsed: 40, weeklyUsed: 60,
+                    fiveHourReset: Date.now.addingTimeInterval(17_000),
+                    weeklyReset: Date.now.addingTimeInterval(300_000)
+                )
+            }
+            let label = StatusItemLabelView(
+                claudeText: "Cl", codexText: "Cx", antigravityText: "Ag",
+                claude: snapshot(.claude), codex: snapshot(.codex), antigravity: snapshot(.antigravity),
+                showsBars: true, showsNames: false, isCompact: isCompact, theme: .sunset
+            )
+            return try #require(ImageRenderer(content: label).nsImage?.size.width)
+        }
+        // Widest case: three pills, each with a pace warning. A 16-inch MacBook Pro has about 340 points free.
+        let compact = try width(isCompact: true)
+        #expect(compact <= 340)
+        #expect(try compact <= width(isCompact: false) - 60)
+    }
+
+    @Test
+    @MainActor
     func popoverHeightBucketsMatchVisibleAgentCounts() {
         #expect(StatusItemController.popoverHeight(forVisibleSnapshotCount: 0) == 220)
         #expect(StatusItemController.popoverHeight(forVisibleSnapshotCount: 1) == 250)
         #expect(StatusItemController.popoverHeight(forVisibleSnapshotCount: 2) == 380)
-        #expect(StatusItemController.popoverHeight(forVisibleSnapshotCount: 5) == 380)
+        #expect(StatusItemController.popoverHeight(forVisibleSnapshotCount: 3) == 510)
     }
 
     @Test
@@ -165,6 +189,7 @@ struct StatusItemControllerTests {
         #expect(StatusItemLabelView.resolvedFallbackText(claudeText: " ", codexText: "\n") == "AIPace")
         #expect(StatusItemLabelView.resolvedFallbackText(claudeText: "Cl 12/34", codexText: nil) == nil)
         #expect(StatusItemLabelView.resolvedFallbackText(claudeText: nil, codexText: "Cx 56/78") == nil)
+        #expect(StatusItemLabelView.resolvedFallbackText(claudeText: nil, codexText: nil, antigravityText: "Ag 3/6") == nil)
     }
 
     @Test
