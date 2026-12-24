@@ -213,34 +213,36 @@ struct ClaudeCredentialLoader {
 
         guard
             let root = updatedFullData(for: result),
-            let data = try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted]),
-            let json = String(data: data, encoding: .utf8)
+            let arguments = keychainSaveArguments(root: root)
         else {
             return
         }
 
         _ = try? ProcessRunner.runSync(
             executable: "/usr/bin/security",
-            arguments: ["delete-generic-password", "-s", keychainService],
-            input: nil,
-            timeout: 10,
-            currentDirectory: nil
-        )
-
-        _ = try? ProcessRunner.runSync(
-            executable: "/usr/bin/security",
-            arguments: ["add-generic-password", "-s", keychainService, "-w", json],
+            arguments: arguments,
             input: nil,
             timeout: 10,
             currentDirectory: nil
         )
     }
 
+    // `security` requires an account, and `-U` updates in place so a failed save keeps the existing login.
+    // The JSON stays on one line because `security -w` prints multi-line values as hex.
+    func keychainSaveArguments(root: [String: Any], account: String = NSUserName()) -> [String]? {
+        guard
+            let data = try? JSONSerialization.data(withJSONObject: root),
+            let json = String(data: data, encoding: .utf8)
+        else {
+            return nil
+        }
+        return ["add-generic-password", "-U", "-a", account, "-s", keychainService, "-w", json]
+    }
+
     private func updatedFullData(for result: ClaudeCredentialResult) -> [String: Any]? {
         var root = result.fullData
-        var oauth: [String: Any] = [
-            "accessToken": result.oauth.accessToken,
-        ]
+        var oauth = root["claudeAiOauth"] as? [String: Any] ?? [:]
+        oauth["accessToken"] = result.oauth.accessToken
         if let refreshToken = result.oauth.refreshToken {
             oauth["refreshToken"] = refreshToken
         }

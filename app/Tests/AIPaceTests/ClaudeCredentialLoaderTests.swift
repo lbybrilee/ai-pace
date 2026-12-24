@@ -90,7 +90,7 @@ struct ClaudeCredentialLoaderTests {
                 subscriptionType: "claude_max"
             ),
             source: .file,
-            fullData: ["existing": "value"]
+            fullData: ["existing": "value", "claudeAiOauth": ["accessToken": "old-token", "scopes": ["user:profile"]]]
         )
 
         loader.saveCredentials(result)
@@ -102,9 +102,23 @@ struct ClaudeCredentialLoaderTests {
 
         #expect(object["existing"] as? String == "value")
         #expect(oauth["accessToken"] as? String == "updated-token")
+        #expect(oauth["scopes"] as? [String] == ["user:profile"])
         #expect(oauth["refreshToken"] as? String == "updated-refresh")
         #expect(oauth["expiresAt"] as? Double == 999)
         #expect(oauth["subscriptionType"] as? String == "claude_max")
+    }
+
+    @Test
+    func keychainSaveUpdatesInPlaceWithAccountAndSingleLineJSON() throws {
+        let loader = ClaudeCredentialLoader(environment: [:], keychainLoadOverride: .success(nil))
+
+        let arguments = try #require(loader.keychainSaveArguments(
+            root: ["claudeAiOauth": ["accessToken": "token", "scopes": ["user:profile"]]],
+            account: "tester"
+        ))
+
+        #expect(arguments.dropLast() == ["add-generic-password", "-U", "-a", "tester", "-s", "Claude Code-credentials", "-w"])
+        #expect(arguments.last?.contains("\n") == false)
     }
 
     @Test
