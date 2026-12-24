@@ -1,6 +1,8 @@
 import Foundation
 
 struct CodexProbe: Sendable {
+    private let appServer = CodexAppServer()
+
     func fetch() async -> ProviderSnapshot {
         do {
             let limits = try await fetchRateLimits()
@@ -35,59 +37,7 @@ struct CodexProbe: Sendable {
             throw ProcessRunnerError.executableNotFound("codex")
         }
 
-        let process = Process()
-        let stdin = Pipe()
-        let stdout = Pipe()
-
-        process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = ["-s", "read-only", "-a", "never", "app-server"]
-        process.standardInput = stdin
-        process.standardOutput = stdout
-        process.standardError = FileHandle.nullDevice
-        process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
-        process.environment = ProcessRunner.environment()
-
-        try process.run()
-        defer {
-            if process.isRunning {
-                process.terminate()
-            }
-        }
-
-        try writeJSONLine([
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "initialize",
-            "params": [
-                "clientInfo": [
-                    "name": "aipace",
-                    "version": "0.1.0",
-                ],
-            ],
-        ], to: stdin.fileHandleForWriting)
-
-        _ = try await readResponse(
-            withID: 1,
-            from: stdout.fileHandleForReading.bytes.lines
-        )
-
-        try writeJSONLine([
-            "jsonrpc": "2.0",
-            "method": "initialized",
-            "params": [:],
-        ], to: stdin.fileHandleForWriting)
-
-        try writeJSONLine([
-            "jsonrpc": "2.0",
-            "id": 2,
-            "method": "account/rateLimits/read",
-            "params": [:],
-        ], to: stdin.fileHandleForWriting)
-
-        let payload = try await readResponse(
-            withID: 2,
-            from: stdout.fileHandleForReading.bytes.lines
-        )
+        let payload = try await appServer.readRateLimits(executable: executable)
         guard
             let result = payload["result"] as? [String: Any],
             let rateLimits = result["rateLimits"] as? [String: Any]
@@ -129,6 +79,161 @@ struct CodexProbe: Sendable {
     }
 }
 
+/// Keeps one `codex app-server` running across refreshes, because launching the binary reads a lot from disk.
+/// The server exits by itself when its stdin closes, so it never outlives the app.
+actor CodexAppServer {
+    private struct Session {
+        let process: Process
+        let stdin: FileHandle
+        let lines: AsyncStream<String>
+        let identity: [String]
+        var lastRequestID = 1
+    }
+
+    private let requestTimeout: Duration
+    private let authFile: URL
+    private var session: Session?
+
+    init(requestTimeout: Duration = .seconds(20), authFile: URL = CodexAppServer.defaultAuthFile) {
+        self.requestTimeout = requestTimeout
+        self.authFile = authFile
+    }
+
+    static var defaultAuthFile: URL {
+        let home = ProcessInfo.processInfo.environment["CODEX_HOME"].map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex")
+        return home.appendingPathComponent("auth.json")
+    }
+
+    func readRateLimits(executable: String) async throws -> sending [String: Any] {
+        // A Codex update or a different login needs a fresh server.
+        let identity = [
+            URL(fileURLWithPath: executable).resolvingSymlinksInPath().path,
+            modificationDate(of: executable),
+            modificationDate(of: authFile.path),
+        ]
+        if let session, !session.process.isRunning || session.identity != identity {
+            stop()
+        }
+
+        let isReused = session != nil
+        do {
+            return try await requestRateLimits(executable: executable, identity: identity)
+        } catch where isReused && !Task.isCancelled {
+            return try await requestRateLimits(executable: executable, identity: identity)
+        }
+    }
+
+    private func requestRateLimits(executable: String, identity: [String]) async throws -> sending [String: Any] {
+        do {
+            if session == nil {
+                let started = try start(executable: executable, identity: identity)
+                session = started
+                try writeJSONLine([
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "initialize",
+                    "params": [
+                        "clientInfo": [
+                            "name": "aipace",
+                            "version": "0.1.0",
+                        ],
+                    ],
+                ], to: started.stdin)
+                _ = try await response(withID: 1, from: started)
+                try writeJSONLine([
+                    "jsonrpc": "2.0",
+                    "method": "initialized",
+                    "params": [:],
+                ], to: started.stdin)
+            }
+
+            session?.lastRequestID += 1
+            guard let session else {
+                throw ProcessRunnerError.invalidResponse("Codex app-server is not running.")
+            }
+            try writeJSONLine([
+                "jsonrpc": "2.0",
+                "id": session.lastRequestID,
+                "method": "account/rateLimits/read",
+                "params": [:],
+            ], to: session.stdin)
+            return try await response(withID: session.lastRequestID, from: session)
+        } catch {
+            stop()
+            throw error
+        }
+    }
+
+    private func start(executable: String, identity: [String]) throws -> Session {
+        let process = Process()
+        let stdin = Pipe()
+        let stdout = Pipe()
+
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = ["-s", "read-only", "-a", "never", "app-server"]
+        process.standardInput = stdin
+        process.standardOutput = stdout
+        process.standardError = FileHandle.nullDevice
+        process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
+        process.environment = ProcessRunner.environment()
+
+        // Writing to a server that has died should throw instead of killing the app with SIGPIPE.
+        _ = fcntl(stdin.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+
+        try process.run()
+        return Session(
+            process: process,
+            stdin: stdin.fileHandleForWriting,
+            lines: lineStream(from: stdout.fileHandleForReading),
+            identity: identity
+        )
+    }
+
+    private func response(withID id: Int, from session: Session) async throws -> sending [String: Any] {
+        // Ending the process closes its stdout, which ends the read below.
+        let timeout = Task { [process = session.process, requestTimeout] in
+            try await Task.sleep(for: requestTimeout)
+            process.terminate()
+        }
+        defer { timeout.cancel() }
+        return try await readResponse(withID: id, from: session.lines)
+    }
+
+    private func stop() {
+        if let process = session?.process, process.isRunning {
+            process.terminate()
+        }
+        session = nil
+    }
+
+    private func modificationDate(of path: String) -> String {
+        let resolved = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+        let date = try? FileManager.default.attributesOfItem(atPath: resolved)[.modificationDate] as? Date
+        return date.map { "\($0.timeIntervalSince1970)" } ?? ""
+    }
+}
+
+private func lineStream(from handle: FileHandle) -> AsyncStream<String> {
+    AsyncStream { continuation in
+        // The handler is only ever called serially, so the buffer needs no lock.
+        nonisolated(unsafe) var buffer = Data()
+        handle.readabilityHandler = { handle in
+            let data = handle.availableData
+            guard !data.isEmpty else {
+                handle.readabilityHandler = nil
+                continuation.finish()
+                return
+            }
+            buffer.append(data)
+            while let newline = buffer.firstIndex(of: 0x0A) {
+                continuation.yield(String(decoding: buffer[..<newline], as: UTF8.self))
+                buffer.removeSubrange(...newline)
+            }
+        }
+    }
+}
+
 struct CodexRateLimits {
     let primary: CodexRateLimitWindow?
     let secondary: CodexRateLimitWindow?
@@ -142,14 +247,13 @@ struct CodexRateLimitWindow: Sendable, Equatable {
 
 func writeJSONLine(_ object: [String: Any], to handle: FileHandle) throws {
     let data = try JSONSerialization.data(withJSONObject: object)
-    handle.write(data)
-    handle.write(Data([0x0A]))
+    try handle.write(contentsOf: data + [0x0A])
 }
 
 func readResponse<S: AsyncSequence>(
     withID id: Int,
     from lines: S
-) async throws -> [String: Any] where S.Element == String {
+) async throws -> sending [String: Any] where S.Element == String {
     for try await line in lines {
         guard !line.isEmpty, let data = line.data(using: .utf8) else {
             continue

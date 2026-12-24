@@ -71,32 +71,36 @@ enum ProcessRunner {
         process.currentDirectoryURL = currentDirectory
         process.environment = environment()
 
+        let exited = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in exited.signal() }
+
         try process.run()
+
+        // Drain both pipes while the process runs so large output can't block it.
+        let reads = DispatchGroup()
+        nonisolated(unsafe) var outputData = Data()
+        nonisolated(unsafe) var errorData = Data()
+        DispatchQueue.global(qos: .utility).async(group: reads) {
+            outputData = stdout.fileHandleForReading.readDataToEndOfFile()
+        }
+        DispatchQueue.global(qos: .utility).async(group: reads) {
+            errorData = stderr.fileHandleForReading.readDataToEndOfFile()
+        }
 
         if let input {
             stdin.fileHandleForWriting.write(Data(input.utf8))
         }
         try? stdin.fileHandleForWriting.close()
 
-        if let timeout {
-            let deadline = Date().addingTimeInterval(timeout)
-            while process.isRunning && Date() < deadline {
-                usleep(50_000)
+        if exited.wait(timeout: timeout.map { .now() + $0 } ?? .distantFuture) == .timedOut {
+            process.terminate()
+            if exited.wait(timeout: .now() + 0.1) == .timedOut {
+                process.interrupt()
             }
-
-            if process.isRunning {
-                process.terminate()
-                usleep(100_000)
-                if process.isRunning {
-                    process.interrupt()
-                }
-            }
-        } else {
-            process.waitUntilExit()
         }
 
-        let outputData = stdout.fileHandleForReading.readDataToEndOfFile()
-        let errorData = stderr.fileHandleForReading.readDataToEndOfFile()
+        reads.wait()
+        process.waitUntilExit()
         let output = String(decoding: outputData, as: UTF8.self)
         let error = String(decoding: errorData, as: UTF8.self)
 
@@ -125,7 +129,7 @@ enum ProcessRunner {
 
     static func pathDirectories(
         environment: [String: String] = ProcessInfo.processInfo.environment,
-        loginShellPath: String? = ProcessRunner.loginShellPath(),
+        loginShellPath: String? = ProcessRunner.loginShellPath,
         homeDirectory: String = FileManager.default.homeDirectoryForCurrentUser.path
     ) -> [String] {
         var directories: [String] = []
@@ -161,7 +165,10 @@ enum ProcessRunner {
         return directories
     }
 
-    private static func loginShellPath() -> String? {
+    /// Resolved once per launch because it spawns a login shell.
+    private static let loginShellPath = resolveLoginShellPath()
+
+    private static func resolveLoginShellPath() -> String? {
         let shellCandidates = [
             ProcessInfo.processInfo.environment["SHELL"],
             "/bin/zsh",

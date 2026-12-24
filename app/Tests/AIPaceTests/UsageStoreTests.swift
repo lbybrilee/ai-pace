@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Testing
 @testable import AIPace
 
@@ -454,5 +454,38 @@ struct UsageStoreTests {
         #expect(store.launchAtStartupState == .unsupported)
         #expect(!store.launchAtStartupSupported)
         #expect(store.launchAtStartupErrorMessage == "Operation not permitted")
+    }
+
+    @Test
+    @MainActor
+    func autoRefreshPausesWhileScreensSleepAndCatchesUpOnWake() async {
+        let suiteName = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let center = NotificationCenter()
+        let counter = ProbeCounter()
+        let store = UsageStore(
+            claudeProbe: CountingProbe(snapshot: makeSnapshot(.claude, fiveHourUsed: 1), counter: counter),
+            codexProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.codex)])),
+            antigravityProbe: ProbeStub(queue: ProbeQueue([ProviderSnapshot.loading(.antigravity)])),
+            notificationManager: NotificationManagerSpy(),
+            userDefaults: defaults,
+            workspaceNotificationCenter: center,
+            startRefreshLoop: false
+        )
+
+        center.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
+        await store.autoRefresh()
+        #expect(await counter.value() == 0)
+
+        center.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+        #expect(await waitUntil { await counter.value() == 1 })
+
+        // Nothing was missed this time, so waking doesn't refresh again.
+        center.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
+        center.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(await counter.value() == 1)
     }
 }

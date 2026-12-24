@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import Combine
 import SwiftUI
 
 protocol ProviderSnapshotFetching: Sendable {
@@ -30,6 +31,9 @@ final class UsageStore: ObservableObject {
     private let launchAtStartupManager: any LaunchAtStartupManaging
     private let userDefaults: UserDefaults
     private var refreshTask: Task<Void, Never>?
+    private var screenObservers: Set<AnyCancellable> = []
+    private var screensAreAsleep = false
+    private var skippedRefresh = false
     private var preservedFailureCounts: [ProviderKind: Int] = [:]
     private let refreshNotificationDefaultsKey = "refreshNotificationKeys"
     private let autoRefreshIntervalDefaultsKey = "autoRefreshInterval"
@@ -42,6 +46,7 @@ final class UsageStore: ObservableObject {
         notificationManager: any NotificationManaging = NotificationManager(),
         launchAtStartupManager: any LaunchAtStartupManaging = LaunchAtStartupManager(),
         userDefaults: UserDefaults = .standard,
+        workspaceNotificationCenter: NotificationCenter = NSWorkspace.shared.notificationCenter,
         startRefreshLoop: Bool = true
     ) {
         self.claudeProbe = claudeProbe
@@ -58,6 +63,7 @@ final class UsageStore: ObservableObject {
         ) ?? .systemDefault
         launchAtStartupState = launchAtStartupManager.currentState()
         launchAtStartupErrorMessage = nil
+        observeScreenSleep(in: workspaceNotificationCenter)
         if startRefreshLoop {
             self.startRefreshLoop()
         }
@@ -386,8 +392,39 @@ final class UsageStore: ObservableObject {
                 guard !Task.isCancelled else {
                     break
                 }
-                await refresh()
+                await autoRefresh()
             }
         }
+    }
+
+    func autoRefresh() async {
+        guard !screensAreAsleep else {
+            skippedRefresh = true
+            return
+        }
+        await refresh()
+    }
+
+    /// Nobody can see the usage while the screens are off, so auto refresh waits until they wake.
+    private func observeScreenSleep(in center: NotificationCenter) {
+        center.publisher(for: NSWorkspace.screensDidSleepNotification)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.screensAreAsleep = true }
+            }
+            .store(in: &screenObservers)
+        center.publisher(for: NSWorkspace.screensDidWakeNotification)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.screensDidWake() }
+            }
+            .store(in: &screenObservers)
+    }
+
+    private func screensDidWake() {
+        screensAreAsleep = false
+        guard skippedRefresh else {
+            return
+        }
+        skippedRefresh = false
+        startRefreshLoop()
     }
 }

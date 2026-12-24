@@ -44,4 +44,32 @@ struct ProcessRunnerTests {
         #expect(ProcessRunner.which("demo-tool", directories: [directory.path]) == executable.path)
         #expect(ProcessRunner.which("missing-tool", directories: [directory.path]) == nil)
     }
+
+    @Test
+    func runSyncReturnsOutputLargerThanThePipeBuffer() throws {
+        let output = try ProcessRunner.runSync(
+            executable: "/bin/sh",
+            arguments: ["-c", "head -c 300000 /dev/zero | tr '\\0' e >&2; head -c 300000 /dev/zero | tr '\\0' o"],
+            input: nil,
+            timeout: 10,
+            currentDirectory: nil
+        )
+
+        #expect(output.count == 300_000)
+    }
+
+    @Test
+    func runSyncTerminatesProcessAfterTimeout() {
+        let start = Date()
+        #expect(throws: ProcessRunnerError.self) {
+            try ProcessRunner.runSync(
+                executable: "/bin/sleep",
+                arguments: ["10"],
+                input: nil,
+                timeout: 0.2,
+                currentDirectory: nil
+            )
+        }
+        #expect(Date().timeIntervalSince(start) < 5)
+    }
 }

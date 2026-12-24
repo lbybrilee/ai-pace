@@ -61,4 +61,62 @@ struct CodexProbeTests {
             Issue.record("Unexpected error: \(error)")
         }
     }
+
+    /// Runs `body` with a fake `codex` that logs each launch and answers with `reply` for every rate limit request.
+    private func withFakeCodex(
+        reply: String,
+        requestTimeout: Duration = .seconds(10),
+        _ body: (CodexAppServer, _ executable: String, _ authFile: URL, _ launches: () throws -> Int) async throws -> Void
+    ) async throws {
+        let directory = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let executable = directory.appendingPathComponent("codex")
+        let log = directory.appendingPathComponent("launches")
+        let authFile = directory.appendingPathComponent("auth.json")
+        try Data("""
+        #!/bin/sh
+        echo launch >> '\(log.path)'
+        read -r line; echo '{"id":1,"result":{}}'
+        read -r line
+        id=2
+        while read -r line; do \(reply); id=$((id+1)); done
+        """.utf8).write(to: executable)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+
+        let server = CodexAppServer(requestTimeout: requestTimeout, authFile: authFile)
+        try await body(server, executable.path, authFile) {
+            try String(contentsOf: log, encoding: .utf8).split(separator: "\n").count
+        }
+    }
+
+    @Test
+    func appServerIsReusedUntilLoginChanges() async throws {
+        try await withFakeCodex(reply: #"echo "{\"id\":$id,\"result\":{}}""#) { server, executable, authFile, launches in
+            #expect(integerValue(try await server.readRateLimits(executable: executable)["id"]) == 2)
+            #expect(integerValue(try await server.readRateLimits(executable: executable)["id"]) == 3)
+            #expect(try launches() == 1)
+
+            try Data("{}".utf8).write(to: authFile)
+            #expect(integerValue(try await server.readRateLimits(executable: executable)["id"]) == 2)
+            #expect(try launches() == 2)
+        }
+    }
+
+    @Test
+    func appServerRestartsAfterExiting() async throws {
+        try await withFakeCodex(reply: #"echo "{\"id\":$id,\"result\":{}}"; exit"#) { server, executable, _, launches in
+            _ = try await server.readRateLimits(executable: executable)
+            _ = try await server.readRateLimits(executable: executable)
+            #expect(try launches() == 2)
+        }
+    }
+
+    @Test
+    func appServerRequestTimesOut() async throws {
+        try await withFakeCodex(reply: ":", requestTimeout: .seconds(1)) { server, executable, _, _ in
+            await #expect(throws: ProcessRunnerError.self) {
+                _ = try await server.readRateLimits(executable: executable)["id"]
+            }
+        }
+    }
 }
